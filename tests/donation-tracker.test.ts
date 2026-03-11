@@ -131,25 +131,26 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
         alice
       );
 
-      const half = DONATION_AMOUNT / 2;
-      expect(result.result).toBeOk(Cl.uint(half));
+      // Full amount is returned and tracked
+      expect(result.result).toBeOk(Cl.uint(DONATION_AMOUNT));
 
-      // Check only half was tracked (the half to contract)
+      // Full amount is tracked in donations map
       const donation = simnet.callReadOnlyFn(
         "donation-tracker",
         "get-donation",
         [Cl.principal(alice)],
         alice
       );
-      expect(donation.result).toBeOk(Cl.uint(half));
+      expect(donation.result).toBeOk(Cl.uint(DONATION_AMOUNT));
 
+      // Full amount is tracked in total-raised
       const total = simnet.callReadOnlyFn(
         "donation-tracker",
         "get-total-raised",
         [],
         alice
       );
-      expect(total.result).toBeOk(Cl.uint(half));
+      expect(total.result).toBeOk(Cl.uint(DONATION_AMOUNT));
     });
 
     it("requires amount > 1 to avoid zero half", () => {
@@ -163,7 +164,7 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
       expect(result.result).toBeErr(Cl.uint(100)); // ERR_ZERO_AMOUNT
     });
 
-    it("handles odd amounts correctly (rounds down)", () => {
+    it("handles odd amounts correctly (no funds lost)", () => {
       const oddAmount = 1_000_001; // 1.000001 STX
       const result = simnet.callPublicFn(
         "donation-tracker",
@@ -172,8 +173,8 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
         alice
       );
 
-      const half = Math.floor(oddAmount / 2); // 500000
-      expect(result.result).toBeOk(Cl.uint(half));
+      // Full odd amount is returned — no satoshi lost
+      expect(result.result).toBeOk(Cl.uint(oddAmount));
     });
   });
 
@@ -336,7 +337,7 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
         alice
       );
 
-      // Split donation (half goes to contract)
+      // Split donation (full amount tracked)
       simnet.callPublicFn(
         "donation-tracker",
         "split-donation",
@@ -359,8 +360,8 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
         alice
       );
 
-      // 1M (donate) + 1M (split half) + 1M (donate-once) = 3M
-      expect(total.result).toBeOk(Cl.uint(DONATION_AMOUNT * 3));
+      // 1M (donate) + 2M (split full) + 1M (donate-once) = 4M
+      expect(total.result).toBeOk(Cl.uint(DONATION_AMOUNT * 4));
     });
   });
 
@@ -419,16 +420,16 @@ describe("Post-Conditions Best Practices - donation-tracker", () => {
         [Cl.principal(charlie)],
         charlie
       );
-      expect(charlieDonation.result).toBeOk(Cl.uint(DONATION_AMOUNT * 2)); // Half of 4M
+      expect(charlieDonation.result).toBeOk(Cl.uint(DONATION_AMOUNT * 4)); // Full 4M tracked
 
-      // Check total: 2M (alice) + 3M (bob) + 2M (charlie) = 7M
+      // Check total: 2M (alice) + 3M (bob) + 4M (charlie) = 9M
       const total = simnet.callReadOnlyFn(
         "donation-tracker",
         "get-total-raised",
         [],
         alice
       );
-      expect(total.result).toBeOk(Cl.uint(DONATION_AMOUNT * 7));
+      expect(total.result).toBeOk(Cl.uint(DONATION_AMOUNT * 9));
     });
   });
 });
