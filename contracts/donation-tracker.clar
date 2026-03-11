@@ -14,7 +14,7 @@
 
 ;; Helper to get contract principal
 (define-private (get-contract-principal)
-  (unwrap-panic (as-contract? () tx-sender))
+  (as-contract tx-sender)
 )
 
 ;; SCENARIO 1: Simple STX Transfer (most common)
@@ -44,6 +44,7 @@
 (define-public (split-donation (amount uint) (recipient principal))
   (let
     ((half (/ amount u2))
+     (remainder (mod amount u2))
      (contract-principal (get-contract-principal)))
 
     (asserts! (> amount u1) ERR_ZERO_AMOUNT)
@@ -51,15 +52,15 @@
     ;; Half to contract
     (try! (stx-transfer? half tx-sender contract-principal))
 
-    ;; Half to recipient
-    (try! (stx-transfer? half tx-sender recipient))
+    ;; Half (plus any remainder for odd amounts) to recipient
+    (try! (stx-transfer? (+ half remainder) tx-sender recipient))
 
-    ;; Track donation (just the half that went to contract)
+    ;; Track full donation amount
     (map-set donations tx-sender
-      (+ (default-to u0 (map-get? donations tx-sender)) half))
+      (+ (default-to u0 (map-get? donations tx-sender)) amount))
 
-    (var-set total-raised (+ (var-get total-raised) half))
-    (ok half)
+    (var-set total-raised (+ (var-get total-raised) amount))
+    (ok amount)
   )
 )
 
